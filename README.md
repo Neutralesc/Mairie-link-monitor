@@ -27,6 +27,19 @@ py -3 src\mairie_link_monitor.py run --dept 60 80  # ou en ligne de commande, sa
 ```
 `lancer_web.bat` (Windows) et `lancer_web.sh` (Linux, macOS) font la même chose en installant les modules manquants.
 
+## Réseau d'entreprise : renseigner le proxy
+Si l'analyse échoue dès le départ avec « COG indisponible » et `WinError 10061` (ou « connexion refusée »), le poste n'a pas
+d'accès direct à Internet : il faut passer par le proxy de l'organisme, celui que le navigateur utilise. Dans `config.toml`
+(à côté du `.exe`), ajoutez ou complétez la ligne :
+```toml
+proxy = "http://proxy.exemple.fr:8080"
+```
+puis relancez le programme. Avec identifiant : `http://identifiant:motdepasse@proxy.exemple.fr:8080` (le mot de passe est
+écrit en clair dans le fichier). Pour trouver l'adresse : paramètres Windows, réseau, proxy (ou, dans l'invite de commandes,
+`netsh winhttp show proxy`). Le proxy est utilisé pour le téléchargement des communes et pour l'exploration des sites.
+Un proxy qui authentifie automatiquement avec la session Windows n'est pas pris en charge ; les variables d'environnement
+`HTTPS_PROXY` / `HTTP_PROXY` fonctionnent aussi, sans modifier le fichier.
+
 ## L'application web
 Menu : **Accueil** (chiffres clés, tableau par département, nouveaux liens, tableau de toutes les communes avec leur lien,
 export CSV), **Analyse** (choix des départements, reprise), **Suivi** (avancement en direct, arrêt), **Rapports**,
