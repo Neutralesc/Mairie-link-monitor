@@ -103,7 +103,7 @@ OPTIONS: list[Option] = [
            "Séparateur de tous les fichiers CSV : « ; » (Excel français) ou « , »."),
 ]
 BY_KEY = {o.key: o for o in OPTIONS}
-PRESERVED_ON_MIGRATION = ("contact", "demander_contact", "separateur_csv", "export_mode")
+PRESERVED_ON_MIGRATION = ("contact", "proxy", "demander_contact", "separateur_csv", "export_mode")
 
 
 class ConfigError(Exception):
