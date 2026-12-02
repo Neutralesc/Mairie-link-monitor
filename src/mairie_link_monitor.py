@@ -23,6 +23,7 @@ import shutil
 import sys
 from argparse import Namespace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import config as cfg
 import coverage
@@ -636,6 +637,7 @@ def parse_args(argv: list[str]):
         if message:
             print(message)
     values = cfg.load(config_path) if config_path.exists() else cfg.defaults()
+    appliquer_proxy(values.get("proxy", ""))                    # avant tout accès réseau
     sub = parser._subparsers._group_actions[0].choices          # noqa: SLF001 - sous-parsers argparse
     for name in ("run", "export", "web"):
         dests = {a.dest for a in sub[name]._actions}            # noqa: SLF001
@@ -644,6 +646,22 @@ def parse_args(argv: list[str]):
     args.config_path = config_path
     args.ask_contact = values.get("ask_contact", True)
     return args
+
+
+def appliquer_proxy(valeur: str) -> None:
+    """Réglage `proxy` de config.toml : positionne HTTPS_PROXY / HTTP_PROXY pour tout le programme (téléchargement INSEE et
+    DILA, exploration des sites ; les processus lancés ensuite héritent des variables). Vide : rien n'est changé, les
+    variables du système restent utilisées. L'adresse locale n'est jamais envoyée au proxy (NO_PROXY)."""
+    valeur = (valeur or "").strip()
+    if not valeur:
+        return
+    adresse = urlsplit(valeur)
+    if adresse.scheme not in ("http", "https") or not adresse.hostname or any(c.isspace() for c in valeur):
+        raise cfg.ConfigError("config.toml : « proxy » doit avoir la forme http://adresse:port "
+                              "(ex. http://proxy.exemple.fr:8080)")
+    os.environ["HTTPS_PROXY"] = os.environ["HTTP_PROXY"] = valeur
+    os.environ.setdefault("NO_PROXY", "localhost,127.0.0.1,::1")
+    print(f"Proxy utilisé : {adresse.hostname}" + (f":{adresse.port}" if adresse.port else ""))
 
 
 def configurer_sorties(flux=None) -> None:
