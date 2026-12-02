@@ -23,6 +23,7 @@ import shutil
 import sys
 from argparse import Namespace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import config as cfg
 import coverage
@@ -636,6 +637,7 @@ def parse_args(argv: list[str]):
         if message:
             print(message)
     values = cfg.load(config_path) if config_path.exists() else cfg.defaults()
+    appliquer_proxy(values.get("proxy", ""))                    # avant tout accès réseau
     sub = parser._subparsers._group_actions[0].choices          # noqa: SLF001 - sous-parsers argparse
     for name in ("run", "export", "web"):
         dests = {a.dest for a in sub[name]._actions}            # noqa: SLF001
@@ -646,8 +648,42 @@ def parse_args(argv: list[str]):
     return args
 
 
+def appliquer_proxy(valeur: str) -> None:
+    """Réglage `proxy` de config.toml : positionne HTTPS_PROXY / HTTP_PROXY pour tout le programme (téléchargement INSEE et
+    DILA, exploration des sites ; les processus lancés ensuite héritent des variables). Vide : rien n'est changé, les
+    variables du système restent utilisées. L'adresse locale n'est jamais envoyée au proxy (NO_PROXY)."""
+    valeur = (valeur or "").strip()
+    if not valeur:
+        return
+    adresse = urlsplit(valeur)
+    if adresse.scheme not in ("http", "https") or not adresse.hostname or any(c.isspace() for c in valeur):
+        raise cfg.ConfigError("config.toml : « proxy » doit avoir la forme http://adresse:port "
+                              "(ex. http://proxy.exemple.fr:8080)")
+    os.environ["HTTPS_PROXY"] = os.environ["HTTP_PROXY"] = valeur
+    os.environ.setdefault("NO_PROXY", "localhost,127.0.0.1,::1")
+    print(f"Proxy utilisé : {adresse.hostname}" + (f":{adresse.port}" if adresse.port else ""))
+
+
+def configurer_sorties(flux=None) -> None:
+    """Un caractère inconnu de l'encodage de la sortie (« ≈ », « … ») ne doit jamais faire échouer le programme.
+    Sortie redirigée (journal de l'interface web, fichier) : UTF-8, relu en UTF-8 par l'interface. Terminal : encodage
+    de la console conservé, caractère non représentable remplacé par « ? »."""
+    for f in (flux if flux is not None else (sys.stdout, sys.stderr)):
+        reconfigurer = getattr(f, "reconfigure", None)
+        if reconfigurer is None:
+            continue
+        try:
+            if f.isatty():
+                reconfigurer(errors="replace")
+            else:
+                reconfigurer(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None, input_fn=None) -> int:
     """input_fn : fonction de saisie (injectable pour les tests) ; par défaut `input` si le terminal est interactif."""
+    configurer_sorties()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     argv = list(sys.argv[1:] if argv is None else argv)
     if not any(a in COMMANDS for a in argv) and not any(a in ("-h", "--help") for a in argv):

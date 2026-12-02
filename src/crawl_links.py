@@ -1357,7 +1357,7 @@ def _finalize(prep: dict, results: list[SiteResult], params: dict, checked_at: s
         if explored_n and cut / explored_n > 0.10 and params.get("host_delay"):
             reachable = int(params["site_timeout"] / params["host_delay"])
             print(f"  NOTE : {cut} site(s) coupés par la durée maximale ({params['site_timeout']:.0f} s ÷ {params['host_delay']} s de "
-                  f"politesse ≈ {reachable} pages au plus, quelle que soit la limite de {params['max_pages']} pages). Relever "
+                  f"politesse, soit environ {reachable} pages au plus, quelle que soit la limite de {params['max_pages']} pages). Relever "
                   "`duree_max_par_site_s` augmente le nombre de pages lues, donc le rappel, mais allonge l'exploration.")
         blank = sum(bool(r.get("accueil_diag")) for r in site_rows)
         if blank:

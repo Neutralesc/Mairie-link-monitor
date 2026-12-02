@@ -33,6 +33,9 @@ class Option:
 OPTIONS: list[Option] = [
     Option("version_config", "config_version", CONFIG_VERSION, "Version du format de ce fichier (ne pas modifier)."),
     Option("contact", "contact", "", "Votre e-mail ou URL de contact : ajouté au User-Agent des requêtes (recommandé)."),
+    Option("proxy", "proxy", "",
+           "Proxy du réseau, ex. « http://proxy.exemple.fr:8080 » (vide = connexion directe, ou les variables d'environnement "
+           "HTTPS_PROXY / HTTP_PROXY). Avec identifiant : http://identifiant:motdepasse@proxy.exemple.fr:8080."),
     Option("demander_contact", "ask_contact", True,
            "true = le programme demande l'e-mail de contact au lancement tant qu'il n'est pas renseigné."),
     Option("etapes", "steps", list(DEFAULT_STEPS),
@@ -100,7 +103,7 @@ OPTIONS: list[Option] = [
            "Séparateur de tous les fichiers CSV : « ; » (Excel français) ou « , »."),
 ]
 BY_KEY = {o.key: o for o in OPTIONS}
-PRESERVED_ON_MIGRATION = ("contact", "demander_contact", "separateur_csv", "export_mode")
+PRESERVED_ON_MIGRATION = ("contact", "proxy", "demander_contact", "separateur_csv", "export_mode")
 
 
 class ConfigError(Exception):
