@@ -625,8 +625,26 @@ def parse_args(argv: list[str]):
     return args
 
 
+def configurer_sorties(flux=None) -> None:
+    """Un caractère inconnu de l'encodage de la sortie (« ≈ », « … ») ne doit jamais faire échouer le programme.
+    Sortie redirigée (journal de l'interface web, fichier) : UTF-8, relu en UTF-8 par l'interface. Terminal : encodage
+    de la console conservé, caractère non représentable remplacé par « ? »."""
+    for f in (flux if flux is not None else (sys.stdout, sys.stderr)):
+        reconfigurer = getattr(f, "reconfigure", None)
+        if reconfigurer is None:
+            continue
+        try:
+            if f.isatty():
+                reconfigurer(errors="replace")
+            else:
+                reconfigurer(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None, input_fn=None) -> int:
     """input_fn : fonction de saisie (injectable pour les tests) ; par défaut `input` si le terminal est interactif."""
+    configurer_sorties()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     argv = list(sys.argv[1:] if argv is None else argv)
     if not any(a in COMMANDS for a in argv) and not any(a in ("-h", "--help") for a in argv):
