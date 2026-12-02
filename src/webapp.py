@@ -500,6 +500,14 @@ def _statut_local(runner) -> str:
     return "annule" if code == 130 or code < 0 else "echec"
 
 
+def cause_echec(journal: str, max_lignes: int = 2, max_car: int = 300) -> str:
+    """Dernières lignes d'erreur du journal d'une analyse locale (lignes « ERROR … » ou dernière ligne du journal)."""
+    lignes = [ligne.strip() for ligne in journal.splitlines() if ligne.strip()]
+    erreurs = [ligne for ligne in lignes if ligne.startswith(("ERROR", "CRITICAL", "Traceback")) or "Error" in ligne[:80]]
+    retenues = (erreurs or lignes)[-max_lignes:]
+    return " | ".join(ligne[:max_car] for ligne in retenues)
+
+
 def etat_analyse(runner, source: PublicationSource) -> dict:
     """État de l'analyse en cours (ou de la dernière) pour /suivi et /api/etat. Fonctionne avec Runner et ActionsRunner."""
     actif = bool(runner.running())
@@ -521,10 +529,17 @@ def etat_analyse(runner, source: PublicationSource) -> dict:
     else:
         statut = _statut_local(runner)
     message = f"Analyse en cours : {getattr(runner, 'label', '')}".strip() if actif else ""
+    erreur = None
+    if statut == "echec":
+        erreur = MSG_ECHEC
+        if aid is None:  # analyse locale : la cause figure dans le journal du poste, on l'affiche
+            cause = cause_echec(runner.tail(80))
+            if cause:
+                erreur = f"{MSG_ECHEC.rstrip('.')} ({cause}). Journal complet : {runner.log_path}"
     return {"actif": actif, "genre": "campagne", "statut": statut, "campagne_id": aid,
             "progression": {"sites_traites": traites, "sites_total": total, "pages_visitees": None,
                             "liens_confirmes": None, "ecoule_s": ecoule, "restant_estime_s": restant},
-            "message": message, "erreur": MSG_ECHEC if statut == "echec" else None, "fichiers": []}
+            "message": message, "erreur": erreur, "fichiers": []}
 
 
 # ----------------------------------------------------------------- pages de données
