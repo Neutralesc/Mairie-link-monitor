@@ -188,6 +188,38 @@ def trap_key(url: str) -> str:
     return ""
 
 
+# Plateformes où chaque commune a son DOSSIER sur un domaine commun (https://www.intramuros.org/<commune>) : l'exploration
+# d'une commune reste dans son dossier et ne suit jamais les liens vers les autres communes de la plateforme.
+PLATEFORMES_PAR_DOSSIER = ("intramuros.org",)
+LANGUE_RE = re.compile(r"^[a-z]{2}$")
+
+
+def prefixe_dossier(url: str, domaines=PLATEFORMES_PAR_DOSSIER) -> str | None:
+    """Dossier de la commune sur une plateforme partagée (« /moreilles », ou « /fr/moreilles » avec un code de langue) ;
+    None pour un site ordinaire (l'exploration n'est alors limitée que par le nom de domaine)."""
+    try:
+        p = urlsplit(url)
+    except ValueError:
+        return None
+    hote = norm_host(p.hostname)
+    if not any(hote == d or hote.endswith("." + d) for d in domaines):
+        return None
+    segments = [s for s in p.path.lower().split("/") if s]
+    if not segments:
+        return None
+    return "/" + "/".join(segments[:2] if LANGUE_RE.match(segments[0]) and len(segments) > 1 else segments[:1])
+
+
+def dans_dossier(url: str, prefixe: str | None) -> bool:
+    if prefixe is None:
+        return True
+    try:
+        chemin = urlsplit(url).path.lower()
+    except ValueError:
+        return False
+    return chemin == prefixe or chemin.startswith(prefixe + "/")
+
+
 def crawlable(url: str, site_host: str) -> bool:
     try:
         p = urlsplit(url)
@@ -739,9 +771,14 @@ async def crawl_site(site: dict, clients: tuple, throttle: Throttle, opts: dict,
         probes: set[str] = set()                       # pages devinées : un échec n'est pas une erreur du site
         weak_done, sitemap_tried, accessible, mention = False, False, 0, ""
 
+        dossier: dict = {"prefixe": None}           # dossier de la commune sur une plateforme partagée (IntraMuros…)
+
         def push(url: str, depth: int, known: bool = False, meta: tuple[str, str] | None = None,
                  fixed: int | None = None) -> None:
             """meta = (texte, zone) du lien ; fixed = score imposé (sitemap, sondes). Accueil : score 0."""
+            if depth > 0 and not dans_dossier(url, dossier["prefixe"]):
+                row["variantes_ignorees"] += 1          # page d'une autre commune de la plateforme : jamais lue
+                return
             if page_id(url) in seen:
                 return
             seen.add(page_id(url))
@@ -828,6 +865,7 @@ async def crawl_site(site: dict, clients: tuple, throttle: Throttle, opts: dict,
             if res.kind == "accessible":
                 if depth == 0 and not row["url_utilisee"]:
                     row["url_utilisee"] = res.final_url or url
+                    dossier["prefixe"] = prefixe_dossier(res.final_url or url, opts.get("domaines_par_dossier", PLATEFORMES_PAR_DOSSIER))
                 accessible += 1
                 data = parse_page(res.html, res.final_url or url, site_host, diagnose=depth == 0 and not weak_done)
                 platform_pages.extend(u for u in data.platform_pages if u not in platform_pages)
