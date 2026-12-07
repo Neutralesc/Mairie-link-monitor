@@ -45,8 +45,8 @@ Menu : **Accueil** (chiffres clés, tableau par département, nouveaux liens, ta
 export CSV), **Analyse** (choix des départements, reprise), **Suivi** (avancement en direct, arrêt), **Rapports**,
 **Résultats**, **Historique**. Une seule analyse à la fois.
 
-Réglages d'exploration par défaut : 500 pages par site, 5 niveaux, 900 s par site, délai adaptatif d'au moins 0,5 s entre
-deux requêtes au même site, 4 requêtes simultanées au plus par adresse IP, `robots.txt` respecté, protection contre les
+Réglages d'exploration par défaut : 500 pages par site, 5 niveaux, 900 s par site, délai adaptatif d'**au moins 1 s** entre
+deux requêtes au même site (une valeur plus basse dans `config.toml` est relevée à 1 s au lancement), 4 requêtes simultanées au plus par adresse IP, `robots.txt` respecté, protection contre les
 redirections vers des adresses internes. Tout se règle dans `config.toml` (créé au premier lancement).
 
 ## Contenu de la branche
