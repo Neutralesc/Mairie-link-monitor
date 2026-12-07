@@ -116,7 +116,7 @@ class PipelineTests(unittest.TestCase):
                 with mock.patch.object(inv, "fetch_dila_records", side_effect=dila), contextlib.redirect_stdout(io.StringIO()) as out:
                     for _ in range(2):
                         self.assertEqual(mlm.main(["--root", tmp, "run", "--dept", "60", "--use-cached-cog", "--no-discover",
-                                                   "--host-delay", "0", "--processes", "1"]), 0)
+                                                   "--host-delay", "0", "--processes", "1"], delai_min=0), 0)
                     self.assertEqual(mlm.main(["--root", tmp, "historique", "--dept", "60"]), 0)
                     self.assertEqual(mlm.main(["--root", tmp, "rapport", "--dept", "60"]), 0)
             finally:

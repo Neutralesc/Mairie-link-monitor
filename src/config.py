@@ -60,8 +60,9 @@ OPTIONS: list[Option] = [
            "(ex. \"https://app.panneaupocket.com/ville/325595414-sery-magneval-60800\")."),
     Option("max_sites_par_domaine", "max_par_domaine", 4,
            "Plafond de sites explorés simultanément sur un même domaine d'hébergement (ex. e-monsite.com)."),
-    Option("delai_par_site_s", "host_delay", 0.5,
-           "Délai minimal (secondes) entre deux requêtes vers un même site (plancher ; Crawl-delay de robots.txt prioritaire)."),
+    Option("delai_par_site_s", "host_delay", 1.0,
+           "Délai minimal (secondes) entre deux requêtes vers un même site. Plancher de politesse : jamais moins de 1 s, une valeur "
+           "inférieure est relevée à 1 s au lancement ; le Crawl-delay de robots.txt reste prioritaire."),
     Option("delai_adaptatif", "adaptive_delay", True,
            "true = le délai par site s'adapte : moyenne du temps de réponse, doublé après un échec, 429 ou 5xx, puis "
            "redescend après les succès (plafond delai_max_s). false = délai fixe delai_par_site_s."),
@@ -80,7 +81,7 @@ OPTIONS: list[Option] = [
     Option("pages_max_par_site", "max_pages", 500, "Pages maximum lues par site (défaut 500)."),
     Option("profondeur_max", "max_depth", 5, "Profondeur maximale depuis la page d'accueil (défaut 5)."),
     Option("duree_max_par_site_s", "site_timeout", 900.0,
-           "Durée maximale (secondes) par site (défaut 900). Pages lues au plus = durée ÷ delai_par_site_s (900 s ÷ 0,5 s = 1800 "
+           "Durée maximale (secondes) par site (défaut 900). Pages lues au plus = durée ÷ delai_par_site_s (900 s ÷ 1 s = 900 "
            "avec le délai par défaut, moins si le délai adaptatif s'allonge), quelle que soit pages_max_par_site."),
     Option("utiliser_sitemap", "no_sitemap", False,
            "true = ajoute les premières pages de sitemap.xml à l'exploration (dans l'ordre du fichier).", invert=True),

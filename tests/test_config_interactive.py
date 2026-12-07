@@ -53,7 +53,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(v["steps"], ["inventory", "discover", "crawl", "export"])   # plateformes : hors défaut
             self.assertNotIn("plateformes", v["steps"])
             self.assertEqual((v["max_pages"], v["max_depth"], v["site_timeout"]), (500, 5, 900.0))
-            self.assertEqual((v["host_delay"], v["adaptive_delay"]), (0.5, True))
+            self.assertEqual((v["host_delay"], v["adaptive_delay"]), (1.0, True))
             self.assertGreaterEqual(v["concurrency"], 200)           # parallélisme élevé par défaut
             self.assertEqual(v["processes"], 0)                      # automatique
 
@@ -153,7 +153,7 @@ class InteractiveTests(unittest.TestCase):
             return next(it)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = mlm.main(argv if argv is not None else ["--root", str(self.root)], input_fn=fake_input)
+            rc = mlm.main(argv if argv is not None else ["--root", str(self.root)], input_fn=fake_input, delai_min=0)
         return rc, asked, out.getvalue()
 
     def result(self, dept="60"):
@@ -202,7 +202,7 @@ class InteractiveTests(unittest.TestCase):
         def boom(prompt):
             raise AssertionError("aucune question attendue")
         with contextlib.redirect_stdout(io.StringIO()):
-            rc = mlm.main(["--root", str(self.root), "run", "--dept", "60"], input_fn=boom)
+            rc = mlm.main(["--root", str(self.root), "run", "--dept", "60"], input_fn=boom, delai_min=0)
         self.assertEqual(rc, 0)
 
     def test_sans_departement_et_sans_terminal(self):
@@ -212,7 +212,7 @@ class InteractiveTests(unittest.TestCase):
     def test_ancien_config_migre_au_lancement(self):
         self.config.write_text('contact = "ancien@x.fr"\nparallelisme = 24\nprofil = "complet"\n', encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            rc = mlm.main(["--root", str(self.root), "run", "--dept", "60", "--no-discover"], input_fn=lambda p: "")
+            rc = mlm.main(["--root", str(self.root), "run", "--dept", "60", "--no-discover"], input_fn=lambda p: "", delai_min=0)
         self.assertEqual(rc, 0)
         self.assertEqual(cfg.load(self.config)["contact"], "ancien@x.fr")
         self.assertIn("mis à jour", out.getvalue())

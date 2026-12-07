@@ -41,6 +41,7 @@ import verify_urls
 from layout import DeptPaths, legacy_map, normalize_dept
 
 log = logging.getLogger("mairie_link_monitor")
+DELAI_MIN_S = 1.0     # politesse : jamais moins d'une seconde entre deux requêtes vers un même site (config.toml ou ligne de commande)
 ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = ("run", "export", "reclassify", "migrate-legacy", "compare", "coverage", "tune", "web", "rapport", "historique",
             "publier")
@@ -541,7 +542,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--page-panneaupocket", dest="pages_panneaupocket", action="append", default=[],
                    help="page PanneauPocket à lire en plus (répétable)")
     g.add_argument("--max-par-domaine", type=int, default=4, help="sites simultanés max sur un même domaine d'hébergement")
-    g.add_argument("--host-delay", type=float, default=0.5, help="délai minimal (s) entre requêtes vers un même site")
+    g.add_argument("--host-delay", type=float, default=DELAI_MIN_S,
+                   help=f"délai minimal (s) entre requêtes vers un même site (au moins {DELAI_MIN_S:g} s)")
     g.add_argument("--delai-fixe", dest="adaptive_delay", action="store_false",
                    help="délai fixe par site (--host-delay) : pas d'adaptation au temps de réponse ni aux erreurs")
     g.add_argument("--delai-adaptatif", dest="adaptive_delay", action="store_true", help="délai adaptatif (défaut)")
@@ -681,7 +683,16 @@ def configurer_sorties(flux=None) -> None:
             pass
 
 
-def main(argv: list[str] | None = None, input_fn=None) -> int:
+def appliquer_delai_min(args, delai_min: float = DELAI_MIN_S) -> None:
+    """Relève `host_delay` au minimum de politesse, même si config.toml ou la ligne de commande demandent moins."""
+    demande = getattr(args, "host_delay", None)
+    if demande is not None and demande < delai_min:
+        print(f"Délai entre deux requêtes vers un même site relevé à {delai_min:g} s "
+              f"(minimum de politesse ; réglage demandé : {demande:g} s).")
+        args.host_delay = delai_min
+
+
+def main(argv: list[str] | None = None, input_fn=None, delai_min: float = DELAI_MIN_S) -> int:
     """input_fn : fonction de saisie (injectable pour les tests) ; par défaut `input` si le terminal est interactif."""
     configurer_sorties()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -696,6 +707,7 @@ def main(argv: list[str] | None = None, input_fn=None) -> int:
     except cfg.ConfigError as exc:
         log.error("%s", exc)
         return 2
+    appliquer_delai_min(args, delai_min)
     args.input_fn = input_fn or input
     args.interactive = input_fn is not None or sys.stdin.isatty()
     if getattr(args, "func", None) is None:

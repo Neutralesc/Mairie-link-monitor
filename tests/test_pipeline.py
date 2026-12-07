@@ -105,7 +105,7 @@ class PipelineTests(unittest.TestCase):
 
     def run_main(self, *extra):
         return mlm.main(["--root", str(self.root), "run", "--dept", *extra, "--no-discover", "--host-delay", "0",
-                         "--processes", "1"])
+                         "--processes", "1"], delai_min=0)       # serveurs de test locaux : pas d'attente de politesse
 
     def test_pipeline_complet_un_departement(self):
         with contextlib.redirect_stdout(io.StringIO()):
