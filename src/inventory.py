@@ -33,6 +33,7 @@ DILA_API = ("https://api-lannuaire.service-public.gouv.fr/api/explore/v2.1/catal
             "api-lannuaire-administration/records")
 USER_AGENT = "MairieLinkMonitor/0.6 (inventory audit; configure contact before production)"
 PAGE_SIZE = 100
+DELAI_ENTRE_PAGES_S = 1.0   # pause entre deux pages de l'API DILA (patchable par les tests)
 EXPECTED_COM = {"60": 680}  # contrôle de cohérence connu (Oise) ; pas de valeur de référence pour les autres
 
 # Statuts URL
@@ -115,7 +116,7 @@ def fetch_dila_records(dept: str) -> list[dict]:
         if len(batch) < PAGE_SIZE:
             break
         offset += len(batch)
-        time.sleep(0.25)
+        time.sleep(DELAI_ENTRE_PAGES_S)    # politesse : au plus une requête par seconde vers l'API de l'annuaire
     return records
 
 
