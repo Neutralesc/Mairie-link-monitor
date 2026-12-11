@@ -184,11 +184,16 @@ def _publier(root: Path, url: str, journal: _Journal, depts: list[str]) -> bool:
         return False
     journal.note(f"[ci_analyse] publié : {', '.join(res['departements']) or '(aucun département)'} ; "
                  f"CSV global : {'oui' if res['csv_global'] else 'non'}")
+    communes = []  # toutes les communes publiées, pour le total de l'analyse entière
     for dept in res["departements"]:  # rapport des échecs et de leur cause, dans le journal de l'analyse
         try:
-            journal.note(f"[ci_analyse] échecs {dept} : {resume_echecs(source.synthese(dept) or {'communes': []})}")
+            synth = source.synthese(dept) or {"communes": []}
+            communes += synth["communes"]
+            journal.note(f"[ci_analyse] échecs {dept} : {resume_echecs(synth)}")
         except Exception as exc:  # noqa: BLE001 - le rapport ne doit jamais faire échouer la publication
             journal.note(f"[ci_analyse] échecs {dept} : rapport non produit ({type(exc).__name__})")
+    if len(res["departements"]) > 1:
+        journal.note(f"[ci_analyse] échecs, analyse entière : {resume_echecs({'communes': communes})}")
     return True
 
 

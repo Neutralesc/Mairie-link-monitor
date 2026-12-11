@@ -48,7 +48,40 @@ class Echecs(unittest.TestCase):
         self.assertEqual(webapp.route_publique("/rapports/60/echecs.csv")[0], "rapport_echecs")
 
 
+class EchecsTous(unittest.TestCase):
+    def test_csv_tous_departements_a_une_colonne_departement(self):
+        a = dict(SYNTH, departement={"code": "60", "nom": "Oise"})
+        b = {"departement": {"code": "13", "nom": "Bouches-du-Rhône"}, "communes": [SYNTH["communes"][0]]}
+        texte = webapp.csv_echecs({}, tous=[a, b]).decode("utf-8-sig")
+        lignes = texte.split("\r\n")
+        self.assertTrue(lignes[0].startswith("Département;Code INSEE;"))
+        self.assertIn("60 Oise;60001;Alpha", texte)
+        self.assertIn("13 Bouches-du-Rhône;60001;Alpha", texte)
+        self.assertEqual(texte.count("\r\n"), 6)  # entête + 4 + 1 lignes
+
+    def test_route_tous(self):
+        self.assertEqual(webapp.route_publique("/rapports/tous/echecs.csv"), ("rapport_echecs_tous", ""))
+
+
 class Journal(unittest.TestCase):
+    def test_total_analyse_entiere(self):
+        import contextlib
+        from unittest import mock
+
+        import ci_analyse
+
+        def autre(dept):  # codes INSEE propres à chaque département, comme en vrai
+            return {"communes": [dict(c, code_insee=dept + c["code_insee"]) for c in SYNTH["communes"]]}
+
+        notes = []
+        journal = mock.Mock(note=notes.append)
+        with mock.patch.object(ci_analyse, "FileSource", return_value=mock.Mock(synthese=lambda d: autre(d))), \
+             mock.patch.object(ci_analyse, "_connexion", lambda url: contextlib.nullcontext(object())), \
+             mock.patch.object(ci_analyse.store_pg, "publish",
+                               return_value={"departements": ["60", "13"], "csv_global": True}):
+            ci_analyse._publier(Path("."), "postgresql://x", journal, ["all"])
+        self.assertTrue(any(n.startswith("[ci_analyse] échecs, analyse entière : 6 commune(s)") for n in notes), notes)
+
     def test_publier_ajoute_une_ligne_d_echecs_par_departement(self):
         import contextlib
         from unittest import mock
