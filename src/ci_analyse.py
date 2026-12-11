@@ -28,6 +28,7 @@ from pathlib import Path
 
 import store_pg
 from publications import FileSource
+from synthese import resume_echecs
 from webapp import parse_depts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -175,13 +176,19 @@ def _lancer(journal: _Journal, cmd: list[str]) -> tuple[int | None, bool]:
 def _publier(root: Path, url: str, journal: _Journal, depts: list[str]) -> bool:
     """Publie les départements demandés (tous si `depts` vaut ['all']) sur une connexion neuve."""
     try:
+        source = FileSource(root)
         with _connexion(url) as conn:
-            res = store_pg.publish(FileSource(root), conn, only=depts)
+            res = store_pg.publish(source, conn, only=depts)
     except Exception as exc:  # noqa: BLE001
         journal.note(f"[ci_analyse] publication en échec : {type(exc).__name__}")
         return False
     journal.note(f"[ci_analyse] publié : {', '.join(res['departements']) or '(aucun département)'} ; "
                  f"CSV global : {'oui' if res['csv_global'] else 'non'}")
+    for dept in res["departements"]:  # rapport des échecs et de leur cause, dans le journal de l'analyse
+        try:
+            journal.note(f"[ci_analyse] échecs {dept} : {resume_echecs(source.synthese(dept) or {'communes': []})}")
+        except Exception as exc:  # noqa: BLE001 - le rapport ne doit jamais faire échouer la publication
+            journal.note(f"[ci_analyse] échecs {dept} : rapport non produit ({type(exc).__name__})")
     return True
 
 

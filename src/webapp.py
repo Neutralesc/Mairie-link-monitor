@@ -278,8 +278,8 @@ def route_publique(chemin: str) -> tuple[str, str] | None:
         return ("rapports", "")
     if m := re.fullmatch(rf"/rapports/({CODE_URL})", chemin):
         return ("rapport", m.group(1))
-    if m := re.fullmatch(rf"/rapports/({CODE_URL})/(communes\.csv|export\.html)", chemin):
-        return ("rapport_csv" if m.group(2) == "communes.csv" else "rapport_html", m.group(1))
+    if m := re.fullmatch(rf"/rapports/({CODE_URL})/(communes\.csv|echecs\.csv|export\.html)", chemin):
+        return ({"communes.csv": "rapport_csv", "echecs.csv": "rapport_echecs"}.get(m.group(2), "rapport_html"), m.group(1))
     if m := re.fullmatch(rf"/rapport/({CODE_URL})", chemin):
         return ("rapport_ancienne", m.group(1))
     if chemin == "/campagnes":
@@ -385,6 +385,19 @@ def csv_communes(synth: dict) -> bytes:
         ecrivain.writerow([_neutraliser(c.get("code_insee")), _neutraliser(c.get("nom")),
                            _neutraliser(STATUTS.get(c.get("statut"), (c.get("statut"), ""))[0]),
                            _neutraliser(liens), _neutraliser(c.get("detail"))])
+    return tampon.getvalue().encode("utf-8-sig")
+
+
+def csv_echecs(synth: dict) -> bytes:
+    """CSV des sites non lus et de leur cause : séparateur « ; », UTF-8 avec BOM (Excel)."""
+    tampon = io.StringIO()
+    ecrivain = csv.writer(tampon, delimiter=";", lineterminator="\r\n")
+    ecrivain.writerow(["Code INSEE", "Commune", "Site", "Cause", "Explication", "À faire"])
+    syn = _synthese()
+    for e in syn.echecs(synth):
+        ecrivain.writerow([_neutraliser(e["code_insee"]), _neutraliser(e["commune"]), _neutraliser(e["site"]),
+                           _neutraliser(e["titre"]), _neutraliser(syn.CAUSES[e["cause"]][1]),
+                           _neutraliser(e["conseil"])])
     return tampon.getvalue().encode("utf-8-sig")
 
 
@@ -790,7 +803,7 @@ def make_handler(root: Path, runner, password: str, source: PublicationSource | 
                 return self.page_analyse_detail(int(m.group(1)))
             if m := re.fullmatch(rf"/admin/rapports/({CODE_URL})", chemin):  # vue d'administration complète
                 return self.compte_rendu(m.group(1), None)
-            if m := re.fullmatch(rf"/rapports/({CODE_URL})(?:/(export\.html|communes\.csv))?", chemin):
+            if m := re.fullmatch(rf"/rapports/({CODE_URL})(?:/(export\.html|communes\.csv|echecs\.csv))?", chemin):
                 return self.compte_rendu(m.group(1), m.group(2))
             if m := re.fullmatch(rf"/rapport/({CODE_URL})", chemin):  # ancienne adresse
                 if m.group(1) in source.depts():
@@ -832,11 +845,14 @@ def make_handler(root: Path, runner, password: str, source: PublicationSource | 
                 return self.erreur(404, "Page introuvable", "Aucune analyse pour ce département.")
             if suffixe == "communes.csv":
                 return self.csv_reponse(csv_communes(synth), f"communes_{code}.csv")
+            if suffixe == "echecs.csv":
+                return self.csv_reponse(csv_echecs(synth), f"echecs_{code}.csv")
             if suffixe == "export.html":
                 corps = _rendre("export", synth=synth, vue=vue_compte_rendu(synth), css=_css_autonome(), autonome=True)
                 return self.send(200, corps, extra={"Content-Disposition": f"attachment; filename=compte-rendu_{code}.html"})
             self.page("departement", actif="rapports", synth=synth, vue=vue_compte_rendu(synth), autonome=False,
-                      filtre=True, url_html=f"/rapports/{code}/export.html", url_csv=f"/rapports/{code}/communes.csv")
+                      filtre=True, url_html=f"/rapports/{code}/export.html", url_csv=f"/rapports/{code}/communes.csv",
+                      url_echecs=f"/rapports/{code}/echecs.csv")
 
         def csv_publie(self, code: str):
             try:
@@ -877,7 +893,7 @@ def make_handler(root: Path, runner, password: str, source: PublicationSource | 
                     return self.public_rapports(admin)
                 if genre == "rapport_ancienne":
                     return self.public_rapport_ancienne(code, admin)
-                if genre in ("rapport", "rapport_csv", "rapport_html"):
+                if genre in ("rapport", "rapport_csv", "rapport_echecs", "rapport_html"):
                     return self.public_rapport(code, admin, genre)
                 if genre == "campagnes":
                     return self.public_campagnes(admin)
@@ -972,13 +988,15 @@ def make_handler(root: Path, runner, password: str, source: PublicationSource | 
                 return self.public_erreur(404, "Page introuvable", "Aucun résultat publié pour ce département.", admin)
             if genre == "rapport_csv":
                 return self.csv_reponse(csv_communes(synth), f"communes_{code}.csv")
+            if genre == "rapport_echecs":
+                return self.csv_reponse(csv_echecs(synth), f"echecs_{code}.csv")
             if genre == "rapport_html":
                 corps = _rendre("export", synth=synth, vue=vue_compte_rendu(synth), css=_css_autonome(), autonome=True,
                                 lecture=True)
                 return self.send(200, corps, extra={"Content-Disposition": f"attachment; filename=compte-rendu_{code}.html"})
             self.page_publique("departement", admin, actif="rapports", synth=synth, vue=vue_compte_rendu(synth), autonome=True,
                                lecture=True, url_csv=f"/rapports/{code}/communes.csv",
-                               url_html=f"/rapports/{code}/export.html",
+                               url_echecs=f"/rapports/{code}/echecs.csv", url_html=f"/rapports/{code}/export.html",
                                retour=("/rapports", "Retour à la liste des rapports"), sans_exploitation=True)
 
         def public_campagnes(self, admin: bool):
