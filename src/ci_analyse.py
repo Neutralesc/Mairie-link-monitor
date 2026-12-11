@@ -184,11 +184,28 @@ def _publier(root: Path, url: str, journal: _Journal, depts: list[str]) -> bool:
         return False
     journal.note(f"[ci_analyse] publié : {', '.join(res['departements']) or '(aucun département)'} ; "
                  f"CSV global : {'oui' if res['csv_global'] else 'non'}")
+    communes, manquants = [], []  # toutes les communes publiées, pour le total de l'analyse entière
     for dept in res["departements"]:  # rapport des échecs et de leur cause, dans le journal de l'analyse
         try:
-            journal.note(f"[ci_analyse] échecs {dept} : {resume_echecs(source.synthese(dept) or {'communes': []})}")
+            synth = source.synthese(dept)
+            if synth is None:
+                manquants.append(dept)
+                journal.note(f"[ci_analyse] échecs {dept} : synthèse indisponible")
+                continue
+            communes += synth["communes"]
+            journal.note(f"[ci_analyse] échecs {dept} : {resume_echecs(synth)}")
         except Exception as exc:  # noqa: BLE001 - le rapport ne doit jamais faire échouer la publication
+            manquants.append(dept)
             journal.note(f"[ci_analyse] échecs {dept} : rapport non produit ({type(exc).__name__})")
+    if len(res["departements"]) > 1:
+        try:
+            if manquants:  # un total partiel ne doit pas passer pour celui de l'analyse entière
+                journal.note(f"[ci_analyse] échecs, analyse entière : total non calculé "
+                             f"(départements non lus : {', '.join(manquants)})")
+            else:
+                journal.note(f"[ci_analyse] échecs, analyse entière : {resume_echecs({'communes': communes})}")
+        except Exception as exc:  # noqa: BLE001
+            journal.note(f"[ci_analyse] échecs, analyse entière : rapport non produit ({type(exc).__name__})")
     return True
 
 

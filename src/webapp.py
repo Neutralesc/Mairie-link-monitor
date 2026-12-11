@@ -276,6 +276,8 @@ def route_publique(chemin: str) -> tuple[str, str] | None:
         return ("csv" if m.group(2) else "departement", m.group(1))
     if chemin == "/rapports":
         return ("rapports", "")
+    if chemin == "/rapports/tous/echecs.csv":
+        return ("rapport_echecs_tous", "")
     if m := re.fullmatch(rf"/rapports/({CODE_URL})", chemin):
         return ("rapport", m.group(1))
     if m := re.fullmatch(rf"/rapports/({CODE_URL})/(communes\.csv|echecs\.csv|export\.html)", chemin):
@@ -388,17 +390,27 @@ def csv_communes(synth: dict) -> bytes:
     return tampon.getvalue().encode("utf-8-sig")
 
 
-def csv_echecs(synth: dict) -> bytes:
-    """CSV des sites non lus et de leur cause : séparateur « ; », UTF-8 avec BOM (Excel)."""
+def csv_echecs(synth: dict, *, tous: list[dict] | None = None) -> bytes:
+    """CSV des sites non lus et de leur cause : séparateur « ; », UTF-8 avec BOM (Excel). Avec `tous` (synthèses de
+    plusieurs départements), une colonne Département s'ajoute et `synth` est ignoré."""
+    syn = _synthese()
     tampon = io.StringIO()
     ecrivain = csv.writer(tampon, delimiter=";", lineterminator="\r\n")
-    ecrivain.writerow(["Code INSEE", "Commune", "Site", "Cause", "Explication", "À faire"])
-    syn = _synthese()
-    for e in syn.echecs(synth):
-        ecrivain.writerow([_neutraliser(e["code_insee"]), _neutraliser(e["commune"]), _neutraliser(e["site"]),
-                           _neutraliser(e["titre"]), _neutraliser(syn.CAUSES[e["cause"]][1]),
-                           _neutraliser(e["conseil"])])
+    ecrivain.writerow((["Département"] if tous is not None else [])
+                      + ["Code INSEE", "Commune", "Site", "Cause", "Explication", "À faire"])
+    for s in (synth,) if tous is None else tous:
+        dept = [_neutraliser(f"{s['departement']['code']} {s['departement']['nom']}")] if tous is not None else []
+        for e in syn.echecs(s):
+            ecrivain.writerow(dept + [_neutraliser(e["code_insee"]), _neutraliser(e["commune"]), _neutraliser(e["site"]),
+                                      _neutraliser(e["titre"]), _neutraliser(syn.CAUSES[e["cause"]][1]),
+                                      _neutraliser(e["conseil"])])
     return tampon.getvalue().encode("utf-8-sig")
+
+
+def csv_echecs_tous(source: PublicationSource) -> bytes:
+    """Échecs de tous les départements publiés, dans un seul CSV."""
+    syntheses = [s for r in resumes_publies(source) if (s := source.synthese(r["code"])) is not None]
+    return csv_echecs({}, tous=syntheses)
 
 
 def horloge() -> datetime:
@@ -801,6 +813,8 @@ def make_handler(root: Path, runner, password: str, source: PublicationSource | 
                 return self.page("campagnes", actif="campagnes", analyses=source.analyses(50))
             if m := re.fullmatch(rf"/(?:admin/)?campagnes/({CAMPAGNE_NUM})", chemin):
                 return self.page_analyse_detail(int(m.group(1)))
+            if chemin == "/rapports/tous/echecs.csv":
+                return self.csv_reponse(csv_echecs_tous(source), "echecs_tous_departements.csv")
             if m := re.fullmatch(rf"/admin/rapports/({CODE_URL})", chemin):  # vue d'administration complète
                 return self.compte_rendu(m.group(1), None)
             if m := re.fullmatch(rf"/rapports/({CODE_URL})(?:/(export\.html|communes\.csv|echecs\.csv))?", chemin):
@@ -893,6 +907,8 @@ def make_handler(root: Path, runner, password: str, source: PublicationSource | 
                     return self.public_rapports(admin)
                 if genre == "rapport_ancienne":
                     return self.public_rapport_ancienne(code, admin)
+                if genre == "rapport_echecs_tous":
+                    return self.csv_reponse(csv_echecs_tous(source), "echecs_tous_departements.csv")
                 if genre in ("rapport", "rapport_csv", "rapport_echecs", "rapport_html"):
                     return self.public_rapport(code, admin, genre)
                 if genre == "campagnes":
