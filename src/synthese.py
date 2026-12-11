@@ -359,3 +359,32 @@ def resume(synth: dict) -> dict:
         "nb_liens_verifies": 0,
         "nb_liens_a_verifier": sum(len(c["liens_confirmes"]) for c in synth["communes"]),
     }
+
+
+def echecs(synth: dict) -> list[dict]:
+    """Un enregistrement par site non lu : commune inaccessible, plateforme non explorée ou sans résultat, avec la cause
+    et le conseil du compte rendu (même regroupement que « Sites non analysables »)."""
+    lignes = []
+    for c in synth["communes"]:
+        st = c["statut"]
+        if st not in ("inaccessible", "non_exploree", "non_analysee"):
+            continue
+        cause = {"non_exploree": "plateforme_non_exploree", "non_analysee": "sans_resultat"}.get(st) \
+            or c.get("cause_principale") or next((x.get("cause") for x in c["sites"] if x.get("cause")), None)
+        lib = libelle_cause(cause)
+        for site in c["sites"] or [{}]:
+            lignes.append({"code_insee": c["code_insee"], "commune": c["nom"], "site": site.get("url_depart", ""),
+                           "cause": lib["cause"], "titre": lib["titre"], "conseil": lib["conseil"]})
+    return lignes
+
+
+def resume_echecs(synth: dict) -> str:
+    """Une ligne : nombre de communes non analysables par cause, de la plus fréquente à la moins fréquente."""
+    par_cause: dict[str, set] = defaultdict(set)
+    for e in echecs(synth):
+        par_cause[e["titre"]].add(e["code_insee"])
+    if not par_cause:
+        return "aucun échec"
+    total = len(set().union(*par_cause.values()))
+    detail = ", ".join(f"{t} : {len(c)}" for t, c in sorted(par_cause.items(), key=lambda kv: -len(kv[1])))
+    return f"{total} commune(s) non analysable(s) ({detail})"

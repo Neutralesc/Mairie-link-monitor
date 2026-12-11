@@ -51,6 +51,7 @@
   {% if url_csv %}<li><a class="fr-btn fr-btn--secondary" href="{{ url_csv }}">Télécharger (CSV)</a></li>{% endif %}
 </ul>
 {% endif %}
+{% if url_echecs and not autonome %}<p class="fr-mb-3w"><a class="fr-btn fr-btn--tertiary" href="{{ url_echecs }}">Télécharger les sites non analysables et leur cause (CSV)</a></p>{% endif %}
 {% if lecture and url_csv %}<p class="fr-mb-3w"><a class="fr-btn fr-btn--secondary" href="{{ url_csv }}">Télécharger la liste des communes (CSV)</a></p>{% endif %}
 {% if autonome %}<style>summary{cursor:pointer}</style>{% endif %}
 
