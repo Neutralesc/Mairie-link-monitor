@@ -53,17 +53,37 @@ class EchecsTous(unittest.TestCase):
         a = dict(SYNTH, departement={"code": "60", "nom": "Oise"})
         b = {"departement": {"code": "13", "nom": "Bouches-du-Rhône"}, "communes": [SYNTH["communes"][0]]}
         texte = webapp.csv_echecs({}, tous=[a, b]).decode("utf-8-sig")
-        lignes = texte.split("\r\n")
-        self.assertTrue(lignes[0].startswith("Département;Code INSEE;"))
-        self.assertIn("60 Oise;60001;Alpha", texte)
-        self.assertIn("13 Bouches-du-Rhône;60001;Alpha", texte)
-        self.assertEqual(texte.count("\r\n"), 6)  # entête + 4 + 1 lignes
+        lignes = texte.split("\r\n")[:-1]
+        self.assertEqual(lignes[0].split(";")[:4], ["Département", "Code INSEE", "Commune", "Site"])
+        recu = [tuple(l.split(";")[:4]) for l in lignes[1:]]
+        self.assertEqual(recu, [("60 Oise", "60001", "Alpha", "https://alpha.fr/"),
+                                ("60 Oise", "60002", "'=Beta", "https://beta.fr/"),
+                                ("60 Oise", "60002", "'=Beta", "https://beta2.fr/"),
+                                ("60 Oise", "60003", "Gamma", ""),
+                                ("13 Bouches-du-Rhône", "60001", "Alpha", "https://alpha.fr/")])
+        self.assertIn("robots.txt", lignes[1].split(";")[4])  # la cause suit chaque site
 
     def test_route_tous(self):
         self.assertEqual(webapp.route_publique("/rapports/tous/echecs.csv"), ("rapport_echecs_tous", ""))
 
 
 class Journal(unittest.TestCase):
+    def test_total_non_affiche_si_un_departement_manque(self):
+        import contextlib
+        from unittest import mock
+
+        import ci_analyse
+
+        notes = []
+        journal = mock.Mock(note=notes.append)
+        source = mock.Mock(synthese=lambda d: SYNTH if d == "60" else None)
+        with mock.patch.object(ci_analyse, "FileSource", return_value=source), \
+             mock.patch.object(ci_analyse, "_connexion", lambda url: contextlib.nullcontext(object())), \
+             mock.patch.object(ci_analyse.store_pg, "publish",
+                               return_value={"departements": ["60", "13"], "csv_global": True}):
+            self.assertTrue(ci_analyse._publier(Path("."), "postgresql://x", journal, ["all"]))
+        self.assertTrue(any("total non calculé (départements non lus : 13)" in n for n in notes), notes)
+
     def test_total_analyse_entiere(self):
         import contextlib
         from unittest import mock
