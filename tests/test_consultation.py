@@ -458,6 +458,7 @@ class LectureRapports(ServeurLecture):
         self.assertIn('href="/rapports/60"', html)
         self.assertIn('href="/rapports/60/communes.csv"', html)
         self.assertIn('href="/rapports/60/export.html"', html)
+        self.assertIn('href="/rapports/tous/echecs.csv"', html)  # export des échecs de tous les départements
         self.assertNotIn("Détails techniques", html)
 
     def test_rapport_sans_details_techniques_ni_liens_d_exploitation(self):
