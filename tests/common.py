@@ -24,6 +24,7 @@ COMD,60099,32,60,60D,601,6001,60001,Ancienne Commune
 
 
 import crawl_links  # noqa: E402
+import securite_reseau  # noqa: E402
 
 
 async def _dns_ok(host, timeout=5.0):
@@ -33,6 +34,14 @@ async def _dns_ok(host, timeout=5.0):
 # Les tests simulent le réseau : la résolution DNS préalable ne doit pas interroger le vrai DNS (les tests de cette
 # résolution la remplacent eux-mêmes).
 crawl_links.resolve = _dns_ok
+
+
+async def _adresse_publique(hote):
+    return ["93.184.216.34"]
+
+
+# Même raison pour le contrôle anti-SSRF : son vrai DNS rendait des tests dépendants du réseau de la machine.
+securite_reseau._resoudre_defaut = _adresse_publique
 
 
 def page(body: str) -> httpx.Response:
