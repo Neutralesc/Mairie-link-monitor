@@ -21,7 +21,6 @@ STATIC_DSFR = Path(__file__).resolve().parent.parent / "public" / "static" / "ds
 STATIC_PREFIX_WEB = "/static/dsfr"  # chemin servi par webapp.py
 # Seule règle propre au projet : les journaux (pre) doivent passer à la ligne.
 STYLE_PROJET = ".mlm-journal { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; }"
-MINISTERES = ("Ministères<br>Transition écologique<br>Aménagement du territoire<br>Transports<br>Ville et Logement")
 ALERTE_PAR_CLASSE = {"ok": "success", "alerte": "error", "attention": "warning"}
 
 
@@ -55,8 +54,6 @@ def header(accueil: str | None, active: str = "") -> str:
         bouton, panneau = menu_principal(active)
     return ('<header role="banner" class="fr-header"><div class="fr-header__body"><div class="fr-container">'
             '<div class="fr-header__body-row"><div class="fr-header__brand fr-enlarge-link">'
-            '<div class="fr-header__brand-top"><div class="fr-header__logo">'
-            f'<p class="fr-logo">{MINISTERES}</p></div></div>'
             f'<div class="fr-header__service">{titre}'
             '<p class="fr-header__service-tagline">Suivi des liens vers Vos Questions dans les sites de mairies</p>'
             f"</div></div>{bouton}</div></div></div>{panneau}</header>")
@@ -65,7 +62,8 @@ def header(accueil: str | None, active: str = "") -> str:
 def footer() -> str:
     return ('<footer class="fr-footer" role="contentinfo" id="footer"><div class="fr-container"><div class="fr-footer__body">'
             '<div class="fr-footer__content"><p class="fr-footer__content-desc">Outil de suivi des liens vers '
-            "Vos Questions dans les sites de mairies.</p></div></div></div></footer>")
+            "Vos Questions dans les sites de mairies. Initiative personnelle : ce site n'est pas un service officiel "
+            "de l'État.</p></div></div></div></footer>")
 
 
 SUFFIXE_TITRE = "Mairie Link Monitor"
@@ -85,10 +83,7 @@ def page(title: str, body: str, refresh: int | None = None, static_prefix: str =
         '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{titre}</title>"
         '<meta name="theme-color" content="#000091">'
-        f'<link rel="apple-touch-icon" href="{sp}/favicon/apple-touch-icon.png">'
-        f'<link rel="icon" href="{sp}/favicon/favicon.svg" type="image/svg+xml">'
-        f'<link rel="shortcut icon" href="{sp}/favicon/favicon.ico" type="image/x-icon">'
-        f'<link rel="manifest" href="{sp}/favicon/manifest.webmanifest">'
+        f'<link rel="icon" href="{escape(static_prefix.removesuffix("/dsfr"))}/favicon.svg" type="image/svg+xml">'
         f'<link rel="stylesheet" href="{sp}/dsfr/dsfr.min.css">'
         f"<style>{STYLE_PROJET}</style>"
         "</head><body>"
