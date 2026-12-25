@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "src/**",
+      "includeFiles": "{src/**,public/static/dsfr/dsfr/dsfr.min.css}",
       "maxDuration": 30
     }
   }
