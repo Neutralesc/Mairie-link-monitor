@@ -469,7 +469,8 @@ class RunTests(unittest.TestCase):
             c.run_many([p], args(resume=True))
         self.assertEqual(self.requests, [])
         rows = helpers.dict_rows(p.crawl_sites)
-        rows[1]["statut_crawl"] = "erreur_acces"
+        # le fichier suit l'ordre de fin des sites, qui varie
+        next(r for r in rows if r["code_insee"] == "60002")["statut_crawl"] = "erreur_acces"
         csvio.write_rows(p.crawl_sites, rows, c.SITE_FIELDS)
         with mock.patch("builtins.print"):
             c.run_many([p], args(resume=True))
